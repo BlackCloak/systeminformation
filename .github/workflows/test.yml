@@ -8,9 +8,6 @@ on: [
 
 jobs:
   build:
-    permissions:  # id-token for the npm mirror token; contents: read was the default
-      contents: read
-      id-token: write
     strategy:
       matrix:
         os: [ubuntu-latest]
@@ -36,32 +33,5 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
-      # Public npm packages come through the npmjs-remote Artifact Registry mirror
-      # instead of registry.npmjs.org. This step only mints a token (no credentials
-      # file, no environment variables), so it does not change how the job signs in
-      # to Google Cloud elsewhere.
-      - name: Get a token for the npm mirror
-        id: npm-mirror-token
-        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77  # v3.1.0
-        with:
-          workload_identity_provider: ${{ secrets.GHA_CHECKOUT_GCP_WIF_PROVIDER }}
-          service_account: ${{ secrets.GHA_CHECKOUT_GCP_WIF_SERVICE_ACCOUNT }}
-          token_format: access_token
-          create_credentials_file: false
-          export_environment_variables: false
-
-      - name: Configure npm for the Artifact Registry mirror
-        shell: bash
-        env:
-          NPM_MIRROR_TOKEN: ${{ steps.npm-mirror-token.outputs.access_token }}
-        run: |
-          # npm swaps the registry host in lockfile URLs for the configured one, so
-          # lockfiles need no change. @blackcloak packages keep the registry the repo's
-          # .npmrc gives them.
-          {
-            echo "registry=https://us-central1-npm.pkg.dev/dev-blackcloak-customer-exp/npmjs-remote/"
-            echo "//us-central1-npm.pkg.dev/dev-blackcloak-customer-exp/npmjs-remote/:_authToken=${NPM_MIRROR_TOKEN}"
-          } >> "${NPM_CONFIG_USERCONFIG:-$HOME/.npmrc}"
-
       - run: npm install
       - run: node test/ci.js
